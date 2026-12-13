@@ -307,3 +307,19 @@ run "network_rules_on_standard_are_rejected" {
 
   expect_failures = [var.namespaces]
 }
+
+# azurerm 5 dropped TLS 1.0 and 1.1 on namespaces: a 4.x value fails the plan with the module's
+# message instead of the provider's.
+run "tls_below_1_2_is_rejected" {
+  command = plan
+
+  variables {
+    namespaces = {
+      "sb-ldo-uks-tst-04" = {
+        minimum_tls_version = "1.1"
+      }
+    }
+  }
+
+  expect_failures = [var.namespaces]
+}

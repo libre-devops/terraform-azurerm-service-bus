@@ -57,7 +57,7 @@ sensitive rule connection strings and `*_ids_zipmap` maps for composition.
 ```hcl
 module "service_bus" {
   source  = "libre-devops/service-bus/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids["rg-ldo-uks-prd-001"]
   location          = "uksouth"
@@ -97,3 +97,17 @@ The `examples/minimal` stack is one namespace and one queue on pure defaults;
 detection dead-lettering into an audit queue, a topic fanning out through SQL and correlation
 filtered subscriptions, and a second namespace demonstrating the SAS path with rules at all
 three scopes.
+
+## Upgrading from 4.x
+
+Version 5 of this module requires azurerm `>= 5.0.0, < 6.0.0`. azurerm 5 no longer accepts `1.0`
+or `1.1` for a namespace's `minimum_tls_version`. The module's default was already `1.2`, so a call
+that left it unset is unaffected; a namespace that set `1.0` or `1.1` now fails the plan with a
+message saying to use `1.2`, rather than the provider's generic error. azurerm 5's other Service Bus
+changes remove deprecated arguments from the data sources only (the resources had moved to
+`namespace_id`, `topic_id` and the `*_enabled` names in azurerm 4, as this module already does), so
+every other input is unchanged.
+
+azurerm 5 also registers no resource providers by default. The subscription needs
+`Microsoft.ServiceBus` registered; list it in the provider's `resource_providers_to_register`, as the
+examples do.

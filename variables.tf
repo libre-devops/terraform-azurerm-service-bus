@@ -253,6 +253,15 @@ variable "namespaces" {
     ])
     error_message = "network_rule_set (IP and virtual network rules) is a Premium sku feature on Service Bus."
   }
+
+  # azurerm 5 no longer accepts TLS 1.0 or 1.1 on a namespace; say so here rather than leave a 4.x
+  # value to the provider's generic error.
+  validation {
+    condition = alltrue([
+      for n in values(var.namespaces) : !contains(["1.0", "1.1"], coalesce(n.minimum_tls_version, "1.2"))
+    ])
+    error_message = "minimum_tls_version 1.0 and 1.1 are not accepted from 5.0.0 (azurerm 5 removed them): use \"1.2\", the default."
+  }
 }
 
 variable "resource_group_id" {

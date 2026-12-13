@@ -57,7 +57,7 @@ sensitive rule connection strings and `*_ids_zipmap` maps for composition.
 ```hcl
 module "service_bus" {
   source  = "libre-devops/service-bus/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids["rg-ldo-uks-prd-001"]
   location          = "uksouth"
@@ -98,19 +98,33 @@ detection dead-lettering into an audit queue, a topic fanning out through SQL an
 filtered subscriptions, and a second namespace demonstrating the SAS path with rules at all
 three scopes.
 
+## Upgrading from 4.x
+
+Version 5 of this module requires azurerm `>= 5.0.0, < 6.0.0`. azurerm 5 no longer accepts `1.0`
+or `1.1` for a namespace's `minimum_tls_version`. The module's default was already `1.2`, so a call
+that left it unset is unaffected; a namespace that set `1.0` or `1.1` now fails the plan with a
+message saying to use `1.2`, rather than the provider's generic error. azurerm 5's other Service Bus
+changes remove deprecated arguments from the data sources only (the resources had moved to
+`namespace_id`, `topic_id` and the `*_enabled` names in azurerm 4, as this module already does), so
+every other input is unchanged.
+
+azurerm 5 also registers no resource providers by default. The subscription needs
+`Microsoft.ServiceBus` registered; list it in the provider's `resource_providers_to_register`, as the
+examples do.
+
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
 
 | Name | Version |
-|------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0, < 2.0.0 |
-| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 4.0.0, < 5.0.0 |
+| ---- | ------- |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.17.0, < 2.0.0 |
+| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 5.0.0, < 6.0.0 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | >= 4.0.0, < 5.0.0 |
+| ---- | ------- |
+| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | >= 5.0.0, < 6.0.0 |
 
 ## Modules
 
@@ -119,7 +133,7 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [azurerm_servicebus_namespace.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/servicebus_namespace) | resource |
 | [azurerm_servicebus_namespace_authorization_rule.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/servicebus_namespace_authorization_rule) | resource |
 | [azurerm_servicebus_namespace_disaster_recovery_config.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/servicebus_namespace_disaster_recovery_config) | resource |
@@ -133,7 +147,7 @@ No modules.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_location"></a> [location](#input\_location) | Azure region for the namespaces. | `string` | n/a | yes |
 | <a name="input_namespaces"></a> [namespaces](#input\_namespaces) | Service Bus namespaces keyed by name, each carrying its queues, topics (with subscriptions<br/>and their filter rules), and authorization rules as nested maps keyed by name.<br/><br/>AUTH POSTURE: local\_auth\_enabled defaults to FALSE, so SAS is off and clients authenticate<br/>with Entra ID (grant them the Azure Service Bus Data Sender or Data Receiver role).<br/>Authorization rules (SAS) at any scope require flipping it to true, validated at plan time<br/>so the contradiction cannot deploy.<br/><br/>SKU RULES (validated): Basic is queues only (no topics). capacity and<br/>premium\_messaging\_partitions are Premium only (messaging units 1, 2, 4, 8, or 16;<br/>partitions 1, 2, or 4). express and entity-level partitioning are Basic/Standard only. | <pre>map(object({<br/>    sku  = optional(string, "Standard")<br/>    tags = optional(map(string))<br/><br/>    capacity                     = optional(number)<br/>    premium_messaging_partitions = optional(number)<br/><br/>    local_auth_enabled            = optional(bool, false)<br/>    minimum_tls_version           = optional(string, "1.2")<br/>    public_network_access_enabled = optional(bool, true)<br/><br/>    identity = optional(object({<br/>      type         = optional(string, "SystemAssigned")<br/>      identity_ids = optional(set(string))<br/>    }))<br/><br/>    network_rule_set = optional(object({<br/>      default_action                = optional(string, "Deny")<br/>      public_network_access_enabled = optional(bool, true)<br/>      trusted_services_allowed      = optional(bool, true)<br/>      ip_rules                      = optional(set(string), [])<br/>      network_rules = optional(list(object({<br/>        subnet_id                            = string<br/>        ignore_missing_vnet_service_endpoint = optional(bool, false)<br/>      })), [])<br/>    }))<br/><br/>    customer_managed_key = optional(object({<br/>      key_vault_key_id                  = string<br/>      identity_id                       = string<br/>      infrastructure_encryption_enabled = optional(bool)<br/>    }))<br/><br/>    authorization_rules = optional(map(object({<br/>      listen = optional(bool, false)<br/>      send   = optional(bool, false)<br/>      manage = optional(bool, false)<br/>    })), {})<br/><br/>    queues = optional(map(object({<br/>      status = optional(string, "Active")<br/><br/>      partitioning_enabled = optional(bool, false)<br/>      express_enabled      = optional(bool, false)<br/>      requires_session     = optional(bool, false)<br/><br/>      requires_duplicate_detection            = optional(bool, false)<br/>      duplicate_detection_history_time_window = optional(string)<br/><br/>      lock_duration      = optional(string)<br/>      max_delivery_count = optional(number, 10)<br/><br/>      auto_delete_on_idle                  = optional(string)<br/>      default_message_ttl                  = optional(string)<br/>      dead_lettering_on_message_expiration = optional(bool, true)<br/>      forward_to                           = optional(string)<br/>      forward_dead_lettered_messages_to    = optional(string)<br/><br/>      max_size_in_megabytes         = optional(number)<br/>      max_message_size_in_kilobytes = optional(number)<br/>      batched_operations_enabled    = optional(bool, true)<br/><br/>      authorization_rules = optional(map(object({<br/>        listen = optional(bool, false)<br/>        send   = optional(bool, false)<br/>        manage = optional(bool, false)<br/>      })), {})<br/>    })), {})<br/><br/>    topics = optional(map(object({<br/>      status = optional(string, "Active")<br/><br/>      partitioning_enabled = optional(bool, false)<br/>      express_enabled      = optional(bool, false)<br/>      support_ordering     = optional(bool, false)<br/><br/>      requires_duplicate_detection            = optional(bool, false)<br/>      duplicate_detection_history_time_window = optional(string)<br/><br/>      auto_delete_on_idle           = optional(string)<br/>      default_message_ttl           = optional(string)<br/>      max_size_in_megabytes         = optional(number)<br/>      max_message_size_in_kilobytes = optional(number)<br/>      batched_operations_enabled    = optional(bool, true)<br/><br/>      subscriptions = optional(map(object({<br/>        max_delivery_count = optional(number, 10)<br/>        status             = optional(string, "Active")<br/><br/>        requires_session = optional(bool, false)<br/>        lock_duration    = optional(string)<br/><br/>        auto_delete_on_idle                       = optional(string)<br/>        default_message_ttl                       = optional(string)<br/>        dead_lettering_on_message_expiration      = optional(bool, true)<br/>        dead_lettering_on_filter_evaluation_error = optional(bool, true)<br/>        forward_to                                = optional(string)<br/>        forward_dead_lettered_messages_to         = optional(string)<br/>        batched_operations_enabled                = optional(bool, true)<br/><br/>        rules = optional(map(object({<br/>          filter_type = optional(string, "SqlFilter")<br/>          sql_filter  = optional(string)<br/>          action      = optional(string)<br/><br/>          correlation_filter = optional(object({<br/>            content_type        = optional(string)<br/>            correlation_id      = optional(string)<br/>            label               = optional(string)<br/>            message_id          = optional(string)<br/>            properties          = optional(map(string))<br/>            reply_to            = optional(string)<br/>            reply_to_session_id = optional(string)<br/>            session_id          = optional(string)<br/>            to                  = optional(string)<br/>          }))<br/>        })), {})<br/>      })), {})<br/><br/>      authorization_rules = optional(map(object({<br/>        listen = optional(bool, false)<br/>        send   = optional(bool, false)<br/>        manage = optional(bool, false)<br/>      })), {})<br/>    })), {})<br/><br/>    disaster_recovery_config = optional(object({<br/>      name                        = string<br/>      partner_namespace_id        = string<br/>      alias_authorization_rule_id = optional(string)<br/>    }))<br/>  }))</pre> | `{}` | no |
 | <a name="input_resource_group_id"></a> [resource\_group\_id](#input\_resource\_group\_id) | Resource id of the resource group the namespaces are created in. The resource group name and subscription are parsed from this id. | `string` | n/a | yes |
@@ -142,7 +156,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_namespace_authorization_rule_ids"></a> [namespace\_authorization\_rule\_ids](#output\_namespace\_authorization\_rule\_ids) | Map of namespace/rule composite key to namespace authorization rule id. |
 | <a name="output_namespace_authorization_rule_primary_connection_strings"></a> [namespace\_authorization\_rule\_primary\_connection\_strings](#output\_namespace\_authorization\_rule\_primary\_connection\_strings) | Map of namespace/rule composite key to the rule's primary connection string. |
 | <a name="output_namespace_disaster_recovery_config_ids"></a> [namespace\_disaster\_recovery\_config\_ids](#output\_namespace\_disaster\_recovery\_config\_ids) | Map of namespace name to its disaster recovery config id, when one is set. |
