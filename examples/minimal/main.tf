@@ -21,8 +21,8 @@ module "rg" {
   resource_groups = [{ name = local.rg_name, location = local.location, tags = module.tags.tags }]
 }
 
-# Minimal call: one Standard namespace with one queue on pure defaults (Entra ID only, TLS 1.2,
-# dead-lettering on expiry, ten delivery attempts).
+# Minimal call: one Standard namespace with one queue on pure defaults (Entra ID only, TLS 1.2, a
+# system-assigned identity, dead-lettering on expiry, ten delivery attempts).
 module "service_bus" {
   source = "../../"
 

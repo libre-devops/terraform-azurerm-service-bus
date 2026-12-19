@@ -11,8 +11,6 @@ variables {
 
   namespaces = {
     "sb-ldo-uks-tst-01" = {
-      identity = {}
-
       queues = {
         "sbq-incident-intake" = {
           requires_session = true
@@ -156,7 +154,7 @@ run "nested_resources_render" {
 
   assert {
     condition     = tolist(azurerm_servicebus_namespace.this["sb-ldo-uks-tst-01"].identity)[0].type == "SystemAssigned"
-    error_message = "identity = {} should default to a system-assigned identity."
+    error_message = "A namespace without identity should get a system-assigned identity."
   }
 
   assert {
@@ -317,6 +315,83 @@ run "tls_below_1_2_is_rejected" {
     namespaces = {
       "sb-ldo-uks-tst-04" = {
         minimum_tls_version = "1.1"
+      }
+    }
+  }
+
+  expect_failures = [var.namespaces]
+}
+
+# Every namespace gets a system-assigned identity unless the caller says otherwise.
+run "identity_none_omits_the_identity_block" {
+  command = plan
+
+  variables {
+    namespaces = {
+      "sb-ldo-uks-tst-01" = { identity = { type = "None" } }
+    }
+  }
+
+  assert {
+    condition     = length(azurerm_servicebus_namespace.this["sb-ldo-uks-tst-01"].identity) == 0
+    error_message = "identity = { type = \"None\" } should omit the identity block."
+  }
+}
+
+run "user_assigned_identity_passes_through" {
+  command = plan
+
+  variables {
+    namespaces = {
+      "sb-ldo-uks-tst-01" = {
+        identity = { type = "UserAssigned", identity_ids = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-ldo-uks-tst-01"] }
+      }
+    }
+  }
+
+  assert {
+    condition     = one(azurerm_servicebus_namespace.this["sb-ldo-uks-tst-01"].identity).type == "UserAssigned" && length(one(azurerm_servicebus_namespace.this["sb-ldo-uks-tst-01"].identity).identity_ids) == 1
+    error_message = "A caller's UserAssigned identity should reach the namespace unchanged."
+  }
+}
+
+run "rejects_an_unknown_identity_type" {
+  command = plan
+
+  variables {
+    namespaces = {
+      "sb-ldo-uks-tst-01" = { identity = { type = "Systemassigned" } }
+    }
+  }
+
+  expect_failures = [var.namespaces]
+}
+
+run "rejects_user_assigned_identity_without_identity_ids" {
+  command = plan
+
+  variables {
+    namespaces = {
+      "sb-ldo-uks-tst-01" = { identity = { type = "UserAssigned" } }
+    }
+  }
+
+  expect_failures = [var.namespaces]
+}
+
+# The key is read with a user-assigned identity, which the default SystemAssigned does not give.
+run "rejects_a_customer_managed_key_without_a_user_assigned_identity" {
+  command = plan
+
+  variables {
+    namespaces = {
+      "sb-ldo-uks-tst-01" = {
+        sku      = "Premium"
+        capacity = 1
+        customer_managed_key = {
+          key_vault_key_id = "https://kv-ldo-uks-tst-01.vault.azure.net/keys/sb-cmk/0000000000000000"
+          identity_id      = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-ldo-uks-tst-01"
+        }
       }
     }
   }

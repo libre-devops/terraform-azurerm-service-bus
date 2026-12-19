@@ -26,10 +26,9 @@ and authorization rules nested per namespace, Entra ID first.
 
 ## Overview
 
-Service Bus is the estate's transactional messaging fabric, and its sharp edges are sku and
-filter shaped. The module folds the family (namespace, queues, topics, subscriptions,
-subscription filter rules, authorization rules at all three scopes, CMK, geo-DR pairing) into
-one map with the edges validated:
+Service Bus namespaces with their queues, topics, subscriptions, subscription filter rules,
+authorization rules at all three scopes, CMK and geo-DR pairing, in one map, with the SKU and
+filter rules checked at plan time:
 
 - **Entra ID first**: `local_auth_enabled` defaults to false, so SAS is off and clients use the
   Service Bus data-plane roles. Authorization rules are SAS credentials, so defining any without
@@ -38,7 +37,7 @@ one map with the edges validated:
 - **Sku rules at plan time**: Basic is queues only (no topics); `capacity` (messaging units 1,
   2, 4, 8, 16) and `premium_messaging_partitions` (1, 2, 4) are Premium only; entity-level
   partitioning and express are Basic/Standard only; network rule sets are Premium only; `manage`
-  rules must also `listen` and `send`. All validated before Azure gets a say.
+  rules must also `listen` and `send`.
 - **Filter rules typed both ways**: `SqlFilter` rules validate that `sql_filter` is set,
   `CorrelationFilter` rules validate their filter object, and optional SQL `action` stamps
   properties on matching messages. A `check` surfaces unfiltered subscriptions (fine for
@@ -46,6 +45,11 @@ one map with the edges validated:
 - **Nested maps, composite keys**: queues and topics under their namespace, subscriptions under
   their topic, rules under their subscription, flattened onto
   `namespace/topic/subscription/rule` keys for addressing and outputs.
+- **System-assigned identity by default**: every namespace gets one unless `identity` is set;
+  `identity = { type = "None" }` for none, or user-assigned identities with `identity_ids`. The
+  `namespace_identities` output gives its principal id for role assignments. A
+  `customer_managed_key` reads the key with a user-assigned identity, so it needs a `UserAssigned`
+  type listing that identity.
 - Sensible messaging defaults: dead-lettering on message expiry ON for queues and
   subscriptions, ten delivery attempts, batched operations on, TLS 1.2 minimum.
 
@@ -65,8 +69,6 @@ module "service_bus" {
 
   namespaces = {
     "sb-ldo-uks-prd-001" = {
-      identity = {}
-
       queues = {
         "sbq-incident-intake" = {
           requires_session   = true
@@ -97,6 +99,32 @@ The `examples/minimal` stack is one namespace and one queue on pure defaults;
 detection dead-lettering into an audit queue, a topic fanning out through SQL and correlation
 filtered subscriptions, and a second namespace demonstrating the SAS path with rules at all
 three scopes.
+
+## Upgrading from 5.0.x to 5.1.0
+
+**System-assigned identity.** Every namespace now gets a system-assigned managed identity unless
+`identity` is set. An existing namespace that had no identity gets an in-place update that adds one
+on the next apply; nothing is replaced. To keep a namespace without one, set
+`identity = { type = "None" }` on it:
+
+```hcl
+namespaces = {
+  "sb-ldo-uks-prd-001" = {
+    identity = { type = "None" }
+  }
+}
+```
+
+`identity.type` is now required. `identity = {}`, which gave a system-assigned identity before,
+fails the plan: remove the line (unset now means SystemAssigned) or write
+`identity = { type = "SystemAssigned" }`. `identity_ids` is a list of strings, as in the other
+Libre DevOps modules.
+
+5.1.0 also checks at plan time what the provider or Azure refused at apply: `identity.type` must be
+`None`, `SystemAssigned`, `UserAssigned` or `"SystemAssigned, UserAssigned"`; `identity_ids` is
+required for a `UserAssigned` type and not allowed for the others; and a `customer_managed_key`
+needs a `UserAssigned` identity type, since it reads the key with the user-assigned identity
+`customer_managed_key.identity_id`.
 
 ## Upgrading from 4.x
 

@@ -15,9 +15,9 @@
 # Minimal example
 
 The smallest valid call to this module: one Standard namespace with one queue on pure defaults
-(Entra ID only, TLS 1.2, dead-lettering on expiry, ten delivery attempts). The environment comes
-from the Terraform workspace (`terraform.workspace`), not a variable. Run it with
-`just e2e minimal`, which applies the stack then always destroys it.
+(Entra ID only, TLS 1.2, a system-assigned identity, dead-lettering on expiry, ten delivery
+attempts). The environment comes from the Terraform workspace (`terraform.workspace`), not a
+variable. Run it with `just e2e minimal`, which applies the stack then always destroys it.
 
 [![Terraform Registry](https://img.shields.io/badge/registry-libre--devops-7B42BC?logo=terraform&logoColor=white)](https://registry.terraform.io/namespaces/libre-devops)
 
@@ -48,8 +48,8 @@ module "rg" {
   resource_groups = [{ name = local.rg_name, location = local.location, tags = module.tags.tags }]
 }
 
-# Minimal call: one Standard namespace with one queue on pure defaults (Entra ID only, TLS 1.2,
-# dead-lettering on expiry, ten delivery attempts).
+# Minimal call: one Standard namespace with one queue on pure defaults (Entra ID only, TLS 1.2, a
+# system-assigned identity, dead-lettering on expiry, ten delivery attempts).
 module "service_bus" {
   source = "../../"
 

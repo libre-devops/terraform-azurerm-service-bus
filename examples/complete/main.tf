@@ -40,8 +40,6 @@ module "service_bus" {
     (local.sb_main) = {
       sku = "Standard"
 
-      identity = {}
-
       queues = {
         "sbq-incident-intake" = {
           requires_session   = true

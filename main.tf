@@ -6,6 +6,14 @@ locals {
   rg      = provider::azurerm::parse_resource_id(var.resource_group_id)
   rg_name = local.rg.resource_group_name
 
+  # System-assigned unless the caller says otherwise: identity = { type = "None" } opts out.
+  identities = {
+    for k, n in var.namespaces : k => (
+      n.identity == null ? { type = "SystemAssigned", identity_ids = tolist(null) } :
+      n.identity.type == "None" ? null : n.identity
+    )
+  }
+
   queues = {
     for pair in flatten([
       for ns_name, ns in var.namespaces : [
@@ -127,7 +135,7 @@ resource "azurerm_servicebus_namespace" "this" {
   public_network_access_enabled = each.value.public_network_access_enabled
 
   dynamic "identity" {
-    for_each = each.value.identity != null ? [each.value.identity] : []
+    for_each = local.identities[each.key] == null ? [] : [local.identities[each.key]]
 
     content {
       type         = identity.value.type

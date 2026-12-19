@@ -20,7 +20,7 @@ output "namespace_endpoints" {
 }
 
 output "namespace_identities" {
-  description = "Map of namespace name to its identity { principal_id, tenant_id } when one is set (for role assignments)."
+  description = "Map of namespace name to its identity { principal_id, tenant_id }: the system-assigned identity every namespace has by default, for role assignments (null where identity is None)."
   value = {
     for k, v in azurerm_servicebus_namespace.this : k => try({
       principal_id = v.identity[0].principal_id
